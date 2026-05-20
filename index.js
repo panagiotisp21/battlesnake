@@ -9,9 +9,9 @@ export function info() {
     apiversion: '1',
     author:
       'Alexios Kalmpouros, Panagiotis Peppas, Albert Jefferson Abuy, Ydnar Nick Rico',
-    color: '#45b345ad',
-    head: 'beluga',
-    tail: 'curled',
+    color: '#1a1c23', // Matte Obsidian Black body
+    head: 'shacman', // Sleek cyber/robotic helmet
+    tail: 'block-bump', // Angular, mechanical tail segments
   };
 }
 
@@ -129,9 +129,21 @@ export function move(gameState) {
   if (myHead.y === 0) isMoveSafe.down = false;
   if (myHead.y === board.height - 1) isMoveSafe.up = false;
 
-  // 3. Snake collision check (Requirement 3 & 4)
+  // 3. Snake collision check (Requirement 3, 4 & 17: Tail-Following)
   for (const snake of board.snakes) {
-    for (const part of snake.body) {
+    const bodyLength = snake.body.length;
+
+    for (let i = 0; i < bodyLength; i++) {
+      const part = snake.body[i];
+      const isTail = i === bodyLength - 1;
+
+      // Requirement 17: A tail moves out of the way next turn UNLESS the snake just ate food
+      // In Battlesnake, health resetting to 100 on the previous turn indicates food consumption.
+      const justAte = snake.health === 100;
+      if (isTail && !justAte) {
+        continue; // Skip flagging this coordinate as unsafe; the tail will be gone when we arrive
+      }
+
       if (part.x === myHead.x && part.y === myHead.y + 1) isMoveSafe.up = false;
       if (part.x === myHead.x && part.y === myHead.y - 1)
         isMoveSafe.down = false;
@@ -143,10 +155,6 @@ export function move(gameState) {
   }
 
   const safeMoves = Object.keys(isMoveSafe).filter((key) => isMoveSafe[key]);
-
-  if (safeMoves.length === 0) {
-    return { move: 'down' };
-  }
 
   // 4. Use Flood Fill to rank safe moves (Requirement 19)
   const moveChoices = safeMoves.map((m) => {
@@ -170,12 +178,22 @@ export function move(gameState) {
 
   let finalMove = bestMove.direction;
 
-  // 5. Food Logic (Requirement 8): Only chase if safe
+  // 5. Food Logic (Requirement 8): Only chase if safe and space-optimized
   if (closestFood && bestMove.space > gameState.you.length) {
-    if (closestFood.x > myHead.x && isMoveSafe.right) finalMove = 'right';
-    else if (closestFood.x < myHead.x && isMoveSafe.left) finalMove = 'left';
-    else if (closestFood.y > myHead.y && isMoveSafe.up) finalMove = 'up';
-    else if (closestFood.y < myHead.y && isMoveSafe.down) finalMove = 'down';
+    // Filter our already validated, space-ranked choices down to ones that close the distance to food
+    const foodApproachingMoves = moveChoices.filter((choice) => {
+      if (choice.direction === 'right' && closestFood.x > myHead.x) return true;
+      if (choice.direction === 'left' && closestFood.x < myHead.x) return true;
+      if (choice.direction === 'up' && closestFood.y > myHead.y) return true;
+      if (choice.direction === 'down' && closestFood.y < myHead.y) return true;
+      return false;
+    });
+
+    // If we have safe moves that head toward food, pick the one with the best space score
+    if (foodApproachingMoves.length > 0) {
+      // Since moveChoices was already sorted descending by space, the first element here is our best bet
+      finalMove = foodApproachingMoves[0].direction;
+    }
   }
 
   return { move: finalMove };

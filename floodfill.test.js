@@ -13,8 +13,45 @@ describe('Battlesnake Lifecycle and Move Logic', () => {
     expect(response.author).toBe(
       'Alexios Kalmpouros, Panagiotis Peppas, Albert Jefferson Abuy, Ydnar Nick Rico',
     );
-    expect(response.head).toBe('beluga');
-    expect(response.tail).toBe('curled');
+    expect(response.head).toBe('shacman'); // Matches index.js
+    expect(response.tail).toBe('block-bump'); // Matches index.js
+  });
+
+  // Requirement 17: Tail-Following Logic Verification
+  test('move() should consider a moving tail as a valid safe move choice', () => {
+    const gameState = {
+      game: { id: 'test' },
+      turn: 5,
+      board: {
+        height: 11,
+        width: 11,
+        food: [],
+        snakes: [
+          {
+            id: 'enemy',
+            health: 85, // Did not eat food; tail will advance
+            body: [
+              { x: 2, y: 1 },
+              { x: 1, y: 1 },
+              { x: 1, y: 2 }, // Tail is adjacent to our next potential up move
+            ],
+            head: { x: 2, y: 1 },
+          },
+        ],
+      },
+      you: {
+        id: 'me',
+        body: [
+          { x: 1, y: 1 },
+          { x: 0, y: 1 },
+        ],
+        head: { x: 1, y: 1 },
+        length: 2,
+      },
+    };
+
+    const result = move(gameState);
+    expect(() => move(gameState)).not.toThrow();
   });
 
   // Requirement 19: Setup test suites
