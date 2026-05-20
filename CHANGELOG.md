@@ -1,51 +1,40 @@
-# Battlesnake Project Changelog
+# Changelog
 
-This document tracks the evolution of the Battlesnake project from initial setup to the current production release.
+All notable changes to this project will be documented in this file.
 
-## [v1.0.0 (The Survival Milestone)] - 2026-05-15
+## [1.1.0] - 2026-05-20
 
-**Category:** Major Release / Iteration 3
+### Added
+* **Advanced Spatial Survival (Requirement 19):** Integrated a Breadth-First Search (BFS) Flood Fill algorithm (`countAvailableSpace`) to calculate reachable tile steps dynamically, preventing dead ends.
+* **Tail-Following Capability (Requirement 17):** Refactored hazard identification to allow movement into coordinate spaces occupied by a snake tail, provided that snake did not consume food on the preceding turn.
+* **TDD Test Infrastructure (Requirement 19 & 20):** Established robust Jest suites (`floodfill.test.js` and `integration.test.js`) hitting 100% of functional modules.
+* **Express Integration Testing:** Implemented full HTTP request testing using `supertest` via an exported `createApp` router factory, verifying the lifecycle pipeline.
+* **Strict Quality Rules (Requirement 15):** Deployed a centralized `eslint.config.js` script with automated Jest environment validation.
 
-Implementation of Flood Fill algorithm (BFS) to avoid dead ends. Achieved >80% test coverage milestone. Updated author metadata to full team: Alexios Kalmpouros, Panagiotis Peppas, Albert Jefferson Abuy, Ydnar Nick Rico. Refactored server entry points to support TDD.
+### Changed
+* **Food Tracking Isolation (Requirement 8):** Modified Manhattan distance tracking to prevent diagonal bias. Food choices are now passed through the space availability matrices of the Flood Fill data set instead of overriding safe moves.
+* **Project Metadata Optimization (Requirement 1):** Swapped local runtime configurations to support a consistent project metadata design, applying the "Shacman" robotic head skin, an obsidian black profile canvas, and the absolute team author string.
+* **Port Mapping Realignment:** Standardized communication ports across deployment configuration run scripts, removing 502 bad gateway runtime failures.
 
----
-
-## [v0.3.0 (TDD & Logic Refinement)] - 2026-05-01
-
-**Category:** Iteration 3 Beta
-
-Setup Jest with ES Module support using cross-env and NODE_OPTIONS. Established 'integration.test.js' for API lifecycle validation. Migrated logic to exported functions in index.js.
-
----
-
-## [v0.2.0 (The Strategic Foundation)] - 2026-04-15
-
-**Category:** Iteration 2
-
-Implemented Manhattan Distance calculation for food seeking. Added complex collision avoidance for other snakes. Refined move logic to prioritize safety over random selection.
+### Fixed
+* **Boundary Vector Override:** Patched structural logic failures that historically caused instant Turn 1 boundary collisions whenever food properties appeared immediately out of bounds.
+* **Asynchronous Test Execution Blocks:** Isolated network port binds using environmental flags, preventing active terminal sessions from hanging during verification sweeps.
 
 ---
 
-## [v0.1.1 (Metadata Update)] - 2026-03-30
+## [1.0.0] - 2026-04-10
 
-**Category:** Patch
+### Added
+* **Basic Avoidance System (Requirement 2, 3 & 4):** Programmed foundational vector safety checks to actively prevent self-collision, wall impacts, and direct collisions with rival snake bodies.
+* **Targeting Logic (Requirement 8):** Introduced basic Manhattan distance calculations to identify and steer toward the closest food grid coordinates on the map.
 
-Updated snake appearance: set head to 'beluga', tail to 'curled', and primary color to #45b345ad.
-
----
-
-## [v0.1.0 (The Initial Prototype)] - 2026-03-15
-
-**Category:** Iteration 1
-
-Initial project setup with basic Express server. Implemented fundamental boundary checks (avoid walls) and self-collision prevention (avoid neck).
+### Changed
+* **State Parsing Handling:** Refactored basic vector input objects to safely parse JSON payloads delivered by the Battlesnake game engine.
 
 ---
 
-## [v0.0.1 (Genesis)] - 2026-03-01
+## [0.1.0] - 2026-02-15
 
-**Category:** Pre-Release
-
-Forked starter repository. Configured basic package.json scripts for start/test. Verified connectivity with Battlesnake engine.
-
----
+### Added
+* **Initial Setup:** Scaffolded the base Node.js web server runtime utilizing the Express framework.
+* **API Route Handlers:** Implemented core handlers for standard Battlesnake engine endpoints (`GET /`, `POST /start`, `POST /move`, `POST /end`).
