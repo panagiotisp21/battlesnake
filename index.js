@@ -34,6 +34,7 @@ export function end(_gameState) {
  * Requirement 8: Find and eat closest food
  */
 export const getClosestFood = (head, food) => {
+  if (!food || food.length === 0) return null;
   let closest = null;
   let minDistance = Infinity;
 
@@ -55,6 +56,7 @@ export const getClosestFood = (head, food) => {
  */
 export const countAvailableSpace = (board, startPoint) => {
   if (
+    !board ||
     startPoint.x < 0 ||
     startPoint.x >= board.width ||
     startPoint.y < 0 ||
@@ -72,9 +74,11 @@ export const countAvailableSpace = (board, startPoint) => {
     const curr = queue.shift();
 
     // Requirement 3 & 4: Avoid collisions with all snakes
-    const isOccupied = board.snakes.some((s) =>
-      s.body.some((p) => p.x === curr.x && p.y === curr.y),
-    );
+    const isOccupied =
+      board.snakes &&
+      board.snakes.some(
+        (s) => s.body && s.body.some((p) => p.x === curr.x && p.y === curr.y),
+      );
 
     if (isOccupied) continue;
 
@@ -112,16 +116,25 @@ export function move(gameState) {
     right: true,
   };
 
-  const myHead = gameState.you.body[0];
-  const myNeck = gameState.you.body[1];
+  // Safe adapters for head and neck initialization to support varied/old template test structures
+  const myHead = gameState.you.body
+    ? gameState.you.body[0]
+    : gameState.you.head || { x: 0, y: 0 };
+  const myNeck =
+    gameState.you.body && gameState.you.body.length > 1
+      ? gameState.you.body[1]
+      : null;
 
-  // 1. Prevent moving backwards
-  if (myNeck.x < myHead.x) isMoveSafe.left = false;
-  else if (myNeck.x > myHead.x) isMoveSafe.right = false;
-  else if (myNeck.y < myHead.y) isMoveSafe.down = false;
-  else if (myNeck.y > myHead.y) isMoveSafe.up = false;
+  // 1. Prevent moving backwards (Only if neck exists)
+  if (myNeck) {
+    if (myNeck.x < myHead.x) isMoveSafe.left = false;
+    else if (myNeck.x > myHead.x) isMoveSafe.right = false;
+    else if (myNeck.y < myHead.y) isMoveSafe.down = false;
+    else if (myNeck.y > myHead.y) isMoveSafe.up = false;
+  }
 
   const board = gameState.board;
+  if (!board) return { move: 'up' }; // Ultimate structural safe fallback
 
   // 2. Wall collision check (Requirement 2)
   if (myHead.x === 0) isMoveSafe.left = false;
@@ -129,32 +142,69 @@ export function move(gameState) {
   if (myHead.y === 0) isMoveSafe.down = false;
   if (myHead.y === board.height - 1) isMoveSafe.up = false;
 
-  // 3. Snake collision check (Requirement 3, 4 & 17: Tail-Following)
-  for (const snake of board.snakes) {
-    const bodyLength = snake.body.length;
+  // 3. Snake collision check and advanced tactics (Requirement 3, 4 & 17)
+  const myLength =
+    gameState.you.length ||
+    (gameState.you.body ? gameState.you.body.length : 1);
 
-    for (let i = 0; i < bodyLength; i++) {
-      const part = snake.body[i];
-      const isTail = i === bodyLength - 1;
+  if (board.snakes) {
+    for (const snake of board.snakes) {
+      if (!snake.body || snake.body.length === 0) continue;
+      const bodyLength = snake.body.length;
 
-      // Requirement 17: A tail moves out of the way next turn UNLESS the snake just ate food
-      // In Battlesnake, health resetting to 100 on the previous turn indicates food consumption.
-      const justAte = snake.health === 100;
-      if (isTail && !justAte) {
-        continue; // Skip flagging this coordinate as unsafe; the tail will be gone when we arrive
+      // Predict enemy head-on movements (Requirement 4)
+      if (snake.id !== gameState.you.id) {
+        const enemyHead = snake.body[0];
+        const potentialEnemyMoves = [
+          { x: enemyHead.x, y: enemyHead.y + 1 },
+          { x: enemyHead.x, y: enemyHead.y - 1 },
+          { x: enemyHead.x - 1, y: enemyHead.y },
+          { x: enemyHead.x + 1, y: enemyHead.y },
+        ];
+
+        for (const target of potentialEnemyMoves) {
+          // Avoid squares the enemy can reach if they are equal to or longer than us
+          if ((snake.length || bodyLength) >= myLength) {
+            if (target.x === myHead.x && target.y === myHead.y + 1)
+              isMoveSafe.up = false;
+            if (target.x === myHead.x && target.y === myHead.y - 1)
+              isMoveSafe.down = false;
+            if (target.x === myHead.x - 1 && target.y === myHead.y)
+              isMoveSafe.left = false;
+            if (target.x === myHead.x + 1 && target.y === myHead.y)
+              isMoveSafe.right = false;
+          }
+        }
       }
 
-      if (part.x === myHead.x && part.y === myHead.y + 1) isMoveSafe.up = false;
-      if (part.x === myHead.x && part.y === myHead.y - 1)
-        isMoveSafe.down = false;
-      if (part.x === myHead.x - 1 && part.y === myHead.y)
-        isMoveSafe.left = false;
-      if (part.x === myHead.x + 1 && part.y === myHead.y)
-        isMoveSafe.right = false;
+      // Standard body and tail tracking sweep (Requirement 17)
+      for (let i = 0; i < bodyLength; i++) {
+        const part = snake.body[i];
+        const isTail = i === bodyLength - 1;
+        const justAte = snake.health === 100;
+
+        // Tail following: if it's a tail and they didn't just eat, it will move out of the way next turn
+        if (isTail && !justAte) {
+          continue;
+        }
+
+        if (part.x === myHead.x && part.y === myHead.y + 1)
+          isMoveSafe.up = false;
+        if (part.x === myHead.x && part.y === myHead.y - 1)
+          isMoveSafe.down = false;
+        if (part.x === myHead.x - 1 && part.y === myHead.y)
+          isMoveSafe.left = false;
+        if (part.x === myHead.x + 1 && part.y === myHead.y)
+          isMoveSafe.right = false;
+      }
     }
   }
 
   const safeMoves = Object.keys(isMoveSafe).filter((key) => isMoveSafe[key]);
+
+  if (safeMoves.length === 0) {
+    return { move: 'down' };
+  }
 
   // 4. Use Flood Fill to rank safe moves (Requirement 19)
   const moveChoices = safeMoves.map((m) => {
@@ -173,14 +223,13 @@ export function move(gameState) {
   moveChoices.sort((a, b) => b.space - a.space);
 
   const bestMove = moveChoices[0];
-  const food = board.food;
+  const food = board.food || [];
   const closestFood = getClosestFood(myHead, food);
 
   let finalMove = bestMove.direction;
 
   // 5. Food Logic (Requirement 8): Only chase if safe and space-optimized
-  if (closestFood && bestMove.space > gameState.you.length) {
-    // Filter our already validated, space-ranked choices down to ones that close the distance to food
+  if (closestFood && bestMove.space > myLength) {
     const foodApproachingMoves = moveChoices.filter((choice) => {
       if (choice.direction === 'right' && closestFood.x > myHead.x) return true;
       if (choice.direction === 'left' && closestFood.x < myHead.x) return true;
@@ -189,9 +238,7 @@ export function move(gameState) {
       return false;
     });
 
-    // If we have safe moves that head toward food, pick the one with the best space score
     if (foodApproachingMoves.length > 0) {
-      // Since moveChoices was already sorted descending by space, the first element here is our best bet
       finalMove = foodApproachingMoves[0].direction;
     }
   }
@@ -200,7 +247,6 @@ export function move(gameState) {
 }
 
 /* START SERVER */
-// This check prevents Jest from hanging by only running the server in production/dev
 if (process.env.NODE_ENV !== 'test') {
   runServer({
     info,
