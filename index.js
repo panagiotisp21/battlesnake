@@ -254,18 +254,23 @@ export function move(gameState) {
 
   let finalMove = bestMove.direction;
 
-  // 5. Food Logic (Requirement 8): Only chase if safe and space-optimized
-  if (closestFood && bestMove.space > myLength) {
-    const foodApproachingMoves = moveChoices.filter((choice) => {
-      if (choice.direction === 'right' && closestFood.x > myHead.x) return true;
-      if (choice.direction === 'left' && closestFood.x < myHead.x) return true;
-      if (choice.direction === 'up' && closestFood.y > myHead.y) return true;
-      if (choice.direction === 'down' && closestFood.y < myHead.y) return true;
+  // 6. Priority selection: survival, hunting, or food
+  let target = null;
+  const health = gameState.you.health || 100;
+
+
+  // 7. Move towards the target while ensuring safe space
+  if (target && bestMove.space > myLength) {
+    const approachingMoves = moveChoices.filter((choice) => {
+      if (choice.direction === 'right' && target.x > myHead.x) return true;
+      if (choice.direction === 'left' && target.x < myHead.x) return true;
+      if (choice.direction === 'up' && target.y > myHead.y) return true;
+      if (choice.direction === 'down' && target.y < myHead.y) return true;
       return false;
     });
 
-    if (foodApproachingMoves.length > 0) {
-      finalMove = foodApproachingMoves[0].direction;
+    if (approachingMoves.length > 0) {
+      finalMove = approachingMoves[0].direction;
     }
   }
 
