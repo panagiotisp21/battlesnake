@@ -223,6 +223,32 @@ export function move(gameState) {
   moveChoices.sort((a, b) => b.space - a.space);
 
   const bestMove = moveChoices[0];
+
+// Snake eater
+
+  // 5. Find a victim (smaller snake)
+  let closestVictim = null;
+  let minVictimDist = Infinity;
+
+  if (board.snakes) {
+    for (const snake of board.snakes) {
+      if (snake.id === gameState.you.id || !snake.body || snake.body.length === 0) continue;
+
+      const enemyLength = snake.length || snake.body.length;
+
+      // Target them only if we are strictly larger
+      if (myLength > enemyLength) {
+        const enemyHead = snake.body[0];
+        const dist = Math.abs(myHead.x - enemyHead.x) + Math.abs(myHead.y - enemyHead.y);
+
+        if (dist < minVictimDist) {
+          minVictimDist = dist;
+          closestVictim = enemyHead;
+        }
+      }
+    }
+  }
+
   const food = board.food || [];
   const closestFood = getClosestFood(myHead, food);
 
