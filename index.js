@@ -40,13 +40,11 @@ export const getClosestFood = (head, food) => {
 
   for (const f of food) {
     const distance = Math.abs(head.x - f.x) + Math.abs(head.y - f.y);
-
     if (distance < minDistance) {
       minDistance = distance;
       closest = f;
     }
   }
-
   return closest;
 };
 
@@ -116,7 +114,6 @@ export function move(gameState) {
     right: true,
   };
 
-  // Safe adapters for head and neck initialization to support varied/old template test structures
   const myHead = gameState.you.body
     ? gameState.you.body[0]
     : gameState.you.head || { x: 0, y: 0 };
@@ -125,7 +122,7 @@ export function move(gameState) {
       ? gameState.you.body[1]
       : null;
 
-  // 1. Prevent moving backwards (Only if neck exists)
+  // 1. Prevent moving backwards
   if (myNeck) {
     if (myNeck.x < myHead.x) isMoveSafe.left = false;
     else if (myNeck.x > myHead.x) isMoveSafe.right = false;
@@ -134,7 +131,7 @@ export function move(gameState) {
   }
 
   const board = gameState.board;
-  if (!board) return { move: 'up' }; // Ultimate structural safe fallback
+  if (!board) return { move: 'up' };
 
   // 2. Wall collision check (Requirement 2)
   if (myHead.x === 0) isMoveSafe.left = false;
@@ -163,7 +160,6 @@ export function move(gameState) {
         ];
 
         for (const target of potentialEnemyMoves) {
-          // Avoid squares the enemy can reach if they are equal to or longer than us
           if ((snake.length || bodyLength) >= myLength) {
             if (target.x === myHead.x && target.y === myHead.y + 1)
               isMoveSafe.up = false;
@@ -183,7 +179,7 @@ export function move(gameState) {
         const isTail = i === bodyLength - 1;
         const justAte = snake.health === 100;
 
-        // Tail following: if it's a tail and they didn't just eat, it will move out of the way next turn
+        // Tail following safety exception
         if (isTail && !justAte) {
           continue;
         }
@@ -203,7 +199,7 @@ export function move(gameState) {
   const safeMoves = Object.keys(isMoveSafe).filter((key) => isMoveSafe[key]);
 
   if (safeMoves.length === 0) {
-    return { move: 'down' };
+    return { move: 'down' }; // Fallback
   }
 
   // 4. Use Flood Fill to rank safe moves (Requirement 19)
@@ -220,6 +216,7 @@ export function move(gameState) {
     };
   });
 
+  // Sort descending: highest spatial freedom choice comes first
   moveChoices.sort((a, b) => b.space - a.space);
 
   const bestMove = moveChoices[0];
@@ -228,9 +225,12 @@ export function move(gameState) {
 
   let finalMove = bestMove.direction;
 
-  // 5. Food Logic (Requirement 8): Only chase if safe and space-optimized
+  // 5. Secure Food Logic: Only head to food if the path maintains an acceptable spatial floor
   if (closestFood && bestMove.space > myLength) {
     const foodApproachingMoves = moveChoices.filter((choice) => {
+      // Ensure the choice has enough area to prevent trapping itself
+      if (choice.space < Math.min(myLength + 2, 15)) return false;
+
       if (choice.direction === 'right' && closestFood.x > myHead.x) return true;
       if (choice.direction === 'left' && closestFood.x < myHead.x) return true;
       if (choice.direction === 'up' && closestFood.y > myHead.y) return true;
