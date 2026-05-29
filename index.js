@@ -1,37 +1,111 @@
+/**
+ * @fileoverview Battlesnake game logic and move determination
+ * @module index
+ * @description
+ * This module contains the core game state handling and movement decision logic
+ * for the Battlesnake game. It implements collision avoidance, food-seeking behavior,
+ * and space optimization using a flood-fill algorithm.
+ */
+
 import runServer from './server.js';
 
 /**
- * Returns Battlesnake appearance
+ * Returns Battlesnake appearance configuration
+ *
+ * @function info
+ * @returns {Object} The snake's appearance configuration
+ * @returns {string} returns.apiversion - API version (1)
+ * @returns {string} returns.author - Authors of the snake
+ * @returns {string} returns.color - Hex color code for the snake (#0030df)
+ * @returns {string} returns.head - Head style identifier (shacman)
+ * @returns {string} returns.tail - Tail style identifier (block-bump)
+ *
+ * @description
+ * Customizes the visual appearance of the snake on the game board.
+ * This includes the snake's color, head style, and tail style.
  * Requirement 1: Customize snake appearance
+ *
+ * @example
+ * const appearance = info();
+ * console.log(appearance.color); // '#0030df'
+ * console.log(appearance.head);  // 'shacman'
  */
 export function info() {
   return {
     apiversion: '1',
     author:
       'Alexios Kalmpouros, Panagiotis Peppas, Albert Jefferson Abuy, Ydnar Nick Rico',
-    color: '#1a1c23', // Matte Obsidian Black body
+    color: '#0030df', // Matte Obsidian Black body
     head: 'shacman', // Sleek cyber/robotic helmet
     tail: 'block-bump', // Angular, mechanical tail segments
   };
 }
 
 /**
- * Logic called at the start of each game
+ * Initializes the game state at the start of each game
+ *
+ * @function start
+ * @param {Object} _gameState - The initial game state
+ * @param {Object} _gameState.game - Information about the game
+ * @param {number} _gameState.turn - The current turn number
+ * @param {Object} _gameState.board - The game board state
+ * @param {Object} _gameState.you - The current snake
+ *
+ * @returns {void}
+ *
+ * @description
+ * Called at the start of each game. This function can be used for initializations,
+ * logging, or strategy planning. Currently logs 'GAME START' to the console.
  */
 export function start(_gameState) {
   console.log('GAME START');
 }
 
 /**
- * Logic called at the end of each game
+ * Handles game end logic and cleanup
+ *
+ * @function end
+ * @param {Object} _gameState - The final game state
+ * @param {Object} _gameState.game - Information about the game
+ * @param {number} _gameState.turn - The final turn number
+ * @param {Object} _gameState.board - The final board state
+ * @param {Object} _gameState.you - The final snake state
+ *
+ * @returns {void}
+ *
+ * @description
+ * Called at the end of each game. This function can be used for logging,
+ * statistics collection, or post-game analysis. Currently logs 'GAME OVER' to the console.
  */
 export function end(_gameState) {
   console.log('GAME OVER');
 }
 
 /**
- * Helper: find closest food using Manhattan distance
+ * Finds the closest food item to the snake's head using Manhattan distance
+ *
+ * @function getClosestFood
+ * @param {Object} head - The snake's head coordinates
+ * @param {number} head.x - X coordinate of the head
+ * @param {number} head.y - Y coordinate of the head
+ * @param {Array<Object>} food - Array of food items on the board
+ * @param {number} food[].x - X coordinate of food item
+ * @param {number} food[].y - Y coordinate of food item
+ *
+ * @returns {Object|null} The closest food item, or null if no food available
+ * @returns {number} returns.x - X coordinate of the closest food
+ * @returns {number} returns.y - Y coordinate of the closest food
+ *
+ * @description
+ * Uses Manhattan distance (|x1-x2| + |y1-y2|) to calculate distances between
+ * the snake's head and each food item. Returns the food item with minimum distance.
  * Requirement 8: Find and eat closest food
+ *
+ * @example
+ * const head = {x: 5, y: 5};
+ * const food = [{x: 7, y: 5}, {x: 2, y: 2}];
+ * const closest = getClosestFood(head, food);
+ * // Returns {x: 7, y: 5} with Manhattan distance 2
  */
 export const getClosestFood = (head, food) => {
   if (!food || food.length === 0) return null;
@@ -49,8 +123,29 @@ export const getClosestFood = (head, food) => {
 };
 
 /**
- * Helper: Flood Fill algorithm to count available space
+ * Counts available safe spaces from a given point using flood fill algorithm
+ *
+ * @function countAvailableSpace
+ * @param {Object} board - The game board
+ * @param {number} board.width - Width of the board
+ * @param {number} board.height - Height of the board
+ * @param {Array<Object>} board.snakes - Array of all snakes on the board
+ * @param {Object} startPoint - The starting point for flood fill
+ * @param {number} startPoint.x - X coordinate of the starting point
+ * @param {number} startPoint.y - Y coordinate of the starting point
+ *
+ * @returns {number} The number of available spaces reachable from the start point
+ *
+ * @description
+ * Uses breadth-first search (BFS) to count all reachable empty spaces from a starting point.
+ * Avoids spaces occupied by snake bodies. Returns 0 if start point is invalid or occupied.
+ * This is crucial for the AI to avoid trapping itself in small spaces.
  * Requirement 19: Implement flood fill algorithm using TDD
+ *
+ * @example
+ * const board = {width: 11, height: 11, snakes: []};
+ * const space = countAvailableSpace(board, {x: 5, y: 5});
+ * // Returns number of reachable empty spaces
  */
 export const countAvailableSpace = (board, startPoint) => {
   if (
@@ -104,7 +199,41 @@ export const countAvailableSpace = (board, startPoint) => {
 };
 
 /**
- * MAIN MOVE LOGIC
+ * Determines the next safe move for the snake
+ *
+ * @function move
+ * @param {Object} gameState - The current game state
+ * @param {Object} gameState.game - Information about the game
+ * @param {number} gameState.turn - Current turn number
+ * @param {Object} gameState.board - The current board state
+ * @param {number} gameState.board.width - Board width
+ * @param {number} gameState.board.height - Board height
+ * @param {Array<Object>} gameState.board.food - Array of food coordinates
+ * @param {Array<Object>} gameState.board.snakes - Array of all snakes
+ * @param {Object} gameState.you - The current snake
+ * @param {string} gameState.you.id - Snake ID
+ * @param {number} gameState.you.length - Snake length
+ * @param {number} gameState.you.health - Current health (0-100)
+ * @param {Array<Object>} gameState.you.body - Array of body coordinates
+ * @param {Object} gameState.you.head - Head coordinates
+ *
+ * @returns {Object} Move response
+ * @returns {string} returns.move - Direction: 'up', 'down', 'left', or 'right'
+ *
+ * @description
+ * Core game logic that determines the next move using a multi-stage decision process:
+ * 1. Prevents backward movement (moving into neck)
+ * 2. Avoids wall collisions
+ * 3. Avoids snake collisions with enemy head prediction
+ * 4. Ranks moves using flood fill algorithm to avoid trapping
+ * 5. Optimally seeks food when space is sufficient
+ *
+ * Falls back to 'down' if no safe moves are available.
+ *
+ * @example
+ * const gameState = { board: {...}, you: {...} };
+ * const moveResponse = move(gameState);
+ * // Returns {move: 'up'}
  */
 export function move(gameState) {
   const isMoveSafe = {
